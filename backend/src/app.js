@@ -1,11 +1,15 @@
+import './config/network.js';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import { env } from './config/env.js';
-import { db, initDatabase } from './db/client.js';
+import { initDatabase } from './db/client.js';
 import { bootstrapAndScheduleSync } from './services/magma/sync.js';
 import { volcanoesRouter } from './routes/volcanoes.js';
+import { locationsRouter } from './routes/locations.js';
+import { sheltersRouter } from './routes/shelters.js';
+import { systemRouter } from './routes/system.js';
 
 initDatabase();
 
@@ -31,23 +35,10 @@ app.use(
     })
 );
 
-app.get('/api/v1/health', (req, res) => {
-    const volcanoCount = db.prepare('SELECT COUNT(*) AS count FROM volcanoes').get().count;
-    const varCount = db.prepare('SELECT COUNT(*) AS count FROM var_reports').get().count;
-    const lastSync = db
-        .prepare('SELECT job_name, status, finished_at FROM sync_logs ORDER BY id DESC LIMIT 3')
-        .all();
-
-    res.json({
-        status: 'ok',
-        service: 'puncak-siaga-backend',
-        volcanoes_cached: volcanoCount,
-        var_reports_cached: varCount,
-        recent_syncs: lastSync,
-    });
-});
-
+app.use('/api/v1', systemRouter);
 app.use('/api/v1/volcanoes', volcanoesRouter);
+app.use('/api/v1/locations', locationsRouter);
+app.use('/api/v1/shelters', sheltersRouter);
 
 app.use((req, res) => {
     res.status(404).json({ error: 'Endpoint tidak ditemukan' });

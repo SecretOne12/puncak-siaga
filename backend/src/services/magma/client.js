@@ -3,7 +3,7 @@ import { getMagmaToken } from './auth.js';
 
 let blockedUntilMs = 0;
 
-export async function magmaGet(pathWithQuery, { requiresAuth = true, timeoutMs = 15000 } = {}) {
+export async function magmaGet(pathWithQuery, { requiresAuth = true, timeoutMs = 25000 } = {}) {
     if (requiresAuth && Date.now() < blockedUntilMs) {
         const waitSec = Math.ceil((blockedUntilMs - Date.now()) / 1000);
         const err = new Error(`MAGMA rate-limit cooldown aktif (${waitSec}s tersisa)`);
@@ -18,11 +18,17 @@ export async function magmaGet(pathWithQuery, { requiresAuth = true, timeoutMs =
     }
 
     const url = `${env.MAGMA_BASE_URL}${pathWithQuery}`;
-    const res = await fetch(url, {
-        method: 'GET',
-        headers,
-        signal: AbortSignal.timeout(timeoutMs),
-    });
+    let res;
+    try {
+        res = await fetch(url, {
+            method: 'GET',
+            headers,
+            signal: AbortSignal.timeout(timeoutMs),
+        });
+    } catch (err) {
+        const detail = err.cause?.code || err.cause?.message || err.message;
+        throw new Error(`MAGMA network error (${pathWithQuery}): ${detail}`);
+    }
 
     if (res.status === 429) {
         const retryAfter = Number(res.headers.get('Retry-After')) || 60;
