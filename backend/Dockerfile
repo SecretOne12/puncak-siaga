@@ -7,7 +7,9 @@ WORKDIR /app
 
 COPY --chown=node:node package*.json ./
 RUN npm install --omit=dev \
-    && npm rebuild better-sqlite3 --build-from-source
+    && npm install -g node-gyp \
+    && rm -rf node_modules/better-sqlite3/build \
+    && (cd node_modules/better-sqlite3 && node-gyp rebuild --release)
 
 COPY --chown=node:node . .
 RUN mkdir -p /app/data && chown -R node:node /app
@@ -19,4 +21,4 @@ ENV PORT=7860
 
 EXPOSE 7860
 
-CMD ["node", "src/app.js"]
+CMD ["npm", "start"]
