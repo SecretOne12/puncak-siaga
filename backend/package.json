@@ -14,6 +14,9 @@
   "author": "",
   "license": "ISC",
   "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "dependencies": {
     "@turf/distance": "^7.5.1",
     "@turf/point-to-line-distance": "^7.5.1",

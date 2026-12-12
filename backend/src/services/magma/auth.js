@@ -13,6 +13,35 @@ function isTokenValid(expiredAt) {
     return new Date(expiredAt).getTime() - Date.now() > 5 * 60 * 1000;
 }
 
+function getDefaultTokenExpiryIso() {
+    const now = new Date();
+    const nextMidnightUtc = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0)
+    );
+    return nextMidnightUtc.toISOString();
+}
+
+function importEnvBearerTokenIfExists() {
+    if (!env.MAGMA_BEARER_TOKEN) return null;
+
+    const expiredAt = env.MAGMA_TOKEN_EXPIRED_AT || getDefaultTokenExpiryIso();
+    if (!isTokenValid(expiredAt)) return null;
+
+    const now = new Date().toISOString();
+    // last_login_at diset ke epoch agar jika token env ternyata ditolak (401),
+    // server tetap boleh melakukan 1x login segar tanpa terblokir guard 61 menit.
+    db.prepare(`
+        INSERT INTO api_tokens (provider, access_token, expired_at, last_login_at, updated_at)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(provider) DO UPDATE SET
+          access_token = excluded.access_token,
+          expired_at = excluded.expired_at,
+          updated_at = excluded.updated_at
+    `).run(PROVIDER, env.MAGMA_BEARER_TOKEN, expiredAt, '1970-01-01T00:00:00.000Z', now);
+
+    return env.MAGMA_BEARER_TOKEN;
+}
+
 function importLocalProbeTokenIfExists() {
     if (!fs.existsSync(LOCAL_TOKEN_FILE)) return null;
     try {
@@ -20,13 +49,13 @@ function importLocalProbeTokenIfExists() {
         if (data.token && isTokenValid(data.expired_at)) {
             const now = new Date().toISOString();
             db.prepare(`
-        INSERT INTO api_tokens (provider, access_token, expired_at, last_login_at, updated_at)
-        VALUES (?, ?, ?, ?, ?)
-        ON CONFLICT(provider) DO UPDATE SET
-          access_token = excluded.access_token,
-          expired_at = excluded.expired_at,
-          updated_at = excluded.updated_at
-      `).run(PROVIDER, data.token, data.expired_at, data.saved_at || now, now);
+                INSERT INTO api_tokens (provider, access_token, expired_at, last_login_at, updated_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(provider) DO UPDATE SET
+                  access_token = excluded.access_token,
+                  expired_at = excluded.expired_at,
+                  updated_at = excluded.updated_at
+            `).run(PROVIDER, data.token, data.expired_at, data.saved_at || now, now);
             return data.token;
         }
     } catch {
@@ -42,9 +71,14 @@ export async function getMagmaToken({ forceRefresh = false } = {}) {
         return row.access_token;
     }
 
+    if (!forceRefresh && (!row || (env.MAGMA_BEARER_TOKEN && row.access_token !== env.MAGMA_BEARER_TOKEN))) {
+        const importedFromEnv = importEnvBearerTokenIfExists();
+        if (importedFromEnv) return importedFromEnv;
+    }
+
     if (!forceRefresh && !row) {
-        const imported = importLocalProbeTokenIfExists();
-        if (imported) return imported;
+        const importedFromFile = importLocalProbeTokenIfExists();
+        if (importedFromFile) return importedFromFile;
     }
 
     // Guard: jangan login ulang jika login terakhir < 61 menit lalu
@@ -62,7 +96,7 @@ export async function getMagmaToken({ forceRefresh = false } = {}) {
 
         const res = await fetch(loginUrl, {
             method: 'POST',
-            signal: AbortSignal.timeout(15000),
+            signal: AbortSignal.timeout(20000),
         });
 
         if (!res.ok) {
@@ -74,14 +108,14 @@ export async function getMagmaToken({ forceRefresh = false } = {}) {
         const now = new Date().toISOString();
 
         db.prepare(`
-      INSERT INTO api_tokens (provider, access_token, expired_at, last_login_at, updated_at)
-      VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT(provider) DO UPDATE SET
-        access_token = excluded.access_token,
-        expired_at = excluded.expired_at,
-        last_login_at = excluded.last_login_at,
-        updated_at = excluded.updated_at
-    `).run(PROVIDER, data.token, data.expired_at, now, now);
+            INSERT INTO api_tokens (provider, access_token, expired_at, last_login_at, updated_at)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(provider) DO UPDATE SET
+              access_token = excluded.access_token,
+              expired_at = excluded.expired_at,
+              last_login_at = excluded.last_login_at,
+              updated_at = excluded.updated_at
+        `).run(PROVIDER, data.token, data.expired_at, now, now);
 
         return data.token;
     })();
