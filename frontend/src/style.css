@@ -54,3 +54,19 @@ nav a:hover{border-color:#9aace1}
   .print-poster .metadata,.print-poster .alert{background:white;color:#171717;border-radius:0}
   .print-poster .metadata{border-top:1pt solid #222;margin:0}
 }
+
+.map-guidance{padding:0 8px;font-size:.9rem;font-weight:650}
+#peta-shelter{margin:14px 0;scroll-margin-block:12px}
+#peta-shelter h3{margin:0 0 8px}
+#peta-shelter .leaflet-frame{height:clamp(270px,48vw,420px)}
+#catatan summary{cursor:pointer;font-weight:700;color:var(--blue)}
+.point-dialog{position:fixed;inset:0;margin:auto;width:min(680px,calc(100% - 24px));max-height:calc(100dvh - 24px);z-index:1000;overflow:auto;background:var(--white);border:1px solid var(--line);border-radius:14px;padding:16px;color:var(--ink)}
+.point-dialog::backdrop{background:#111a34a6}
+.picker-header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.picker-map{position:relative}
+.picker-map .leaflet-frame{height:clamp(240px,55dvh,420px)}
+.picker-pin{pointer-events:none;position:absolute;left:50%;top:50%;width:21px;height:21px;transform:translate(-50%,-100%) rotate(-45deg);background:var(--blue);border:2px solid white;border-radius:50% 50% 50% 0;box-shadow:0 1px 5px #12204e80;z-index:1}
+@media(max-width:600px){
+  .point-dialog{width:100%;max-width:none;height:100dvh;max-height:none;border-radius:0}
+  .point-dialog .actions>*{flex:1 1 135px}
+}

@@ -1,57 +1,14 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useMemo, useState} from 'react';
 import {Link} from 'react-router-dom';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import {InteractiveMap, PointPicker} from './map.jsx';
 import {api, readLocal, useRequest, writeLocal} from './api.js';
 import {Heading, Level, Meta, State, coords} from './ui.jsx';
 
 const pilot={lat:-7.605,lng:110.425};
-const merapi={lat:-7.542,lng:110.442};
 const pointQuery = (point,extra) => new URLSearchParams({...point,...extra}).toString();
-const markerTypes={
-  selected:{color:'#1149dc',label:'Titik yang diperiksa'},
-  summit:{color:'#24304c',label:'Puncak Merapi'},
-  candidate:{color:'#176982',label:'Kandidat lolos filter KRB'},
-  excluded:{color:'#ab3b29',label:'Kandidat tersaring KRB'},
-  personal:{color:'#8058aa',label:'Titik pribadi'}
-};
-function InteractiveMap({point,markers,onPick}) {
-  const container=useRef(null), map=useRef(null), group=useRef(null), picker=useRef(onPick);
-  picker.current=onPick;
-  useEffect(()=>{
-    const instance=L.map(container.current).setView([pilot.lat,pilot.lng],12);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
-      maxZoom:19, attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
-    }).addTo(instance);
-    instance.on('click',event=>picker.current?.(event.latlng));
-    map.current=instance;
-    group.current=L.layerGroup().addTo(instance);
-    return ()=>instance.remove();
-  },[]);
-  useEffect(()=>{
-    if(point) map.current?.panTo([point.lat,point.lng]);
-  },[point?.lat,point?.lng]);
-  useEffect(()=>{
-    const layer=group.current;
-    layer.clearLayers();
-    const all=[{point:merapi,type:'summit',name:'Puncak Merapi'},...markers];
-    if(point) all.push({point,type:'selected',name:'Titik yang diperiksa'});
-    for(const marker of all) {
-      const candidate=coords(marker.point?.lat,marker.point?.lng);
-      if(!candidate) continue;
-      const text=document.createElement('span');
-      text.textContent=marker.name;
-      L.circleMarker([candidate.lat,candidate.lng],{radius:marker.type==='selected'?9:7,color:'#fff',weight:2,
-        fillColor:markerTypes[marker.type].color,fillOpacity:1}).bindPopup(text).addTo(layer);
-    }
-  },[point,markers]);
-  return <><div className="leaflet-frame" ref={container} aria-label="Peta lokasi dan kandidat shelter"/>
-    <div className="legend">{Object.entries(markerTypes).map(([id,item])=><span key={id}><i style={{background:item.color}}/>{item.label}</span>)}</div></>;
-}
-
-function PositionFields({value,onChange}) {
+function PositionFields({value,onChange,required=true}) {
   return <div className="filters">{[['lat','Lintang'],['lng','Bujur']].map(([key,label])=><label key={key}>{label}
-    <input type="number" step="any" required value={value[key] ?? ''} onChange={event=>onChange({...value,[key]:event.target.value})}/>
+    <input type="number" step="any" required={required} value={value[key] ?? ''} onChange={event=>onChange({...value,[key]:event.target.value})}/>
   </label>)}</div>;
 }
 
@@ -82,23 +39,32 @@ function Zone({data,meta=data.meta,compact=false}) {
 const facilitiesLabels={amenity:'Jenis fasilitas',building:'Bangunan',wheelchair:'Kursi roda',capacity:'Kapasitas',address:'Alamat',operator:'Pengelola'};
 const facilityValues={school:'Sekolah',social_facility:'Fasilitas sosial',community_centre:'Pusat komunitas',clinic:'Klinik',hospital:'Rumah sakit',townhall:'Balai pemerintahan',yes:'Ya',no:'Tidak',limited:'Terbatas'};
 const categories={EDUCATION:'Pendidikan',HEALTH:'Kesehatan',COMMUNITY_HALL:'Balai komunitas',PUBLIC_BUILDING:'Bangunan publik'};
-function ShelterCard({item,onNote}) {
-  const road=item.road_proximity;
+function shelterZone(item) {
   const zone=item.hazard_check;
+  return zone?.krb_level!=null?'KRB '+zone.krb_level:
+    zone?.status==='OUTSIDE_MAPPED_KRB'?'Di luar KRB terpetakan':'Zona belum bisa diverifikasi';
+}
+
+function ShelterCard({item,onNote,onMap}) {
+  const road=item.road_proximity;
   const facility=Object.entries(item.facilities||{}).filter(([key,value])=>facilitiesLabels[key]&&value!=null&&value!==''&&value!=='unknown');
   return <article className="surface candidate">
     <h3>{item.name || categories[item.category] || 'Fasilitas publik'}</h3>
     <p>{categories[item.category]}{item.straight_line_distance_m!=null && <> · {item.straight_line_distance_m} m garis lurus</>}</p>
-    <p>{zone?.krb_level!=null?'KRB '+zone.krb_level:zone?.status==='OUTSIDE_MAPPED_KRB'?'Di luar KRB terpetakan':'Zona belum bisa diverifikasi'}</p>
+    <p>{shelterZone(item)}</p>
     {item.filter_reason && <p>{item.filter_reason}</p>}
     <p>Jalan terpetakan terdekat: {road?.nearest_road_m!=null?road.nearest_road_m+' m'+(road.road_class?' · '+road.road_class:''):'Belum terdeteksi'}</p>
     {facility.length>0 && <dl>{facility.map(([key,value])=><div key={key}><dt>{facilitiesLabels[key]}</dt><dd>{['amenity','building','wheelchair'].includes(key) ? facilityValues[value] || String(value).replaceAll('_',' ') : String(value)}</dd></div>)}</dl>}
     <p>{item.verification_note || 'Kandidat shelter · Perlu verifikasi akses dan kondisi lapangan.'}</p>
-    {item.coordinates && <button className="secondary" onClick={()=>onNote(item)}>Tambah catatan</button>}
+    {coords(item.coordinates?.lat,item.coordinates?.lng) && <div className="actions">
+      <button type="button" className="secondary" onClick={()=>onMap(item)}>Lihat di peta</button>
+      <button type="button" className="secondary" onClick={()=>onNote(item)}>Tambah catatan</button>
+    </div>}
   </article>;
 }
 
-function Personal({draft,setDraft,items,setItems}) {
+function Personal({draft,setDraft,items,setItems,checkedPoint}) {
+  const [picker,setPicker]=useState(false);
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
   function persist(next) {
@@ -126,10 +92,14 @@ function Personal({draft,setDraft,items,setItems}) {
     <h2>Titik dan catatan pribadi</h2>
     <p>Titik pribadi berstatus kandidat. Koordinat diperiksa lewat backend, lalu nama dan catatan disimpan di browser.</p>
     <form onSubmit={save}><label>Nama titik<input maxLength={100} required value={draft.name} onChange={event=>setDraft({...draft,name:event.target.value})}/></label>
-      <PositionFields value={draft} onChange={setDraft}/>
+      <div className="actions"><button type="button" className="secondary" disabled={busy} onClick={()=>setPicker(true)}>Pilih lokasi di peta</button></div>
+      <details><summary>Koordinat manual</summary><PositionFields value={draft} onChange={setDraft} required={false}/></details>
+      {coords(draft.lat,draft.lng) && <p>Titik terpilih: {Number(draft.lat).toFixed(6)}, {Number(draft.lng).toFixed(6)}</p>}
       <label>Catatan<textarea rows={3} maxLength={600} value={draft.note} onChange={event=>setDraft({...draft,note:event.target.value})}/></label>
       <button disabled={busy}>Simpan catatan</button>
     </form>
+    {picker && <PointPicker initialPoint={coords(draft.lat,draft.lng) || checkedPoint || pilot} onClose={()=>setPicker(false)}
+      onSelect={point=>{setDraft(current=>({...current,...point}));setPicker(false);}}/>}
     <p role="status">{message}</p>
     {items.map(item=><article className="inset" key={item.id}><h3>{item.name}</h3><p className="prose-text">{item.note}</p>
       <p>Hasil saat disimpan: {item.checked?.hazard_zone?.verification_label || 'Zona belum bisa diverifikasi'}</p>
@@ -146,23 +116,34 @@ export function Location() {
   const [status,setStatus]=useState('');
   const [shelter,setShelter]=useState('');
   const [tab,setTab]=useState('candidates');
+  const [focus,setFocus]=useState(null);
   const [radius,setRadius]=useState(8000);
   const [draft,setDraft]=useState({name:'',note:''});
   const [personal,setPersonal]=useState(()=>readLocal('shelter-notes',[]));
   const query=selection?pointQuery(selection.point,{mode:selection.mode}):'';
   const checked=useRequest(query && '/locations/check',{query});
   const results=useRequest(shelter && '/shelters/candidates',{query:shelter});
-  const markers=[
-    ...(results.data?.candidates||[]).map(item=>({point:item.coordinates,type:'candidate',name:item.name})),
-    ...(results.data?.filtered_out_candidates||[]).map(item=>({point:item.coordinates,type:'excluded',name:item.name})),
-    ...personal.map(item=>({point:item,type:'personal',name:item.name}))
-  ];
+  const personalMarkers=useMemo(()=>personal.map(item=>({point:item,type:'personal',name:item.name})),[personal]);
+  const shelterMarkers=useMemo(()=>(results.data?.[tab]||[]).map(item=>({
+    id:item.osm_id,point:item.coordinates,type:tab==='candidates'?'candidate':'excluded',
+    name:item.name || 'Fasilitas publik',
+    details:[
+      item.straight_line_distance_m!=null ? item.straight_line_distance_m+' m garis lurus' : null,
+      shelterZone(item),tab==='candidates'?'Kandidat shelter · Perlu verifikasi':item.filter_reason
+    ].filter(Boolean)
+  })),[results.data,tab]);
+
+  function focusShelter(item) {
+    setFocus({id:item.osm_id});
+    document.querySelector('#peta-shelter')?.scrollIntoView({block:'nearest'});
+  }
   function pick(point) {
     const chosen=coords(point.lat,point.lng);
     if(!chosen) {setStatus('Pilih titik dalam rentang koordinat Indonesia.');return;}
     setInput(chosen);
     setSelection({point:chosen,mode});
     setShelter('');
+    setFocus(null);
     setStatus('');
   }
   function note(item) {
@@ -179,7 +160,8 @@ export function Location() {
   return <>
     <Heading category="Peta kesiapsiagaan" title="Cek lokasi"><p>Cek rumah keluarga atau titik kegiatan di peta.</p><Link className="button secondary" to="/pantauan">Buka Lokasi Pantauan →</Link></Heading>
     <div className="split location-layout">
-      <section className="surface map-surface"><InteractiveMap point={selection?.point} markers={markers} onPick={pick}/></section>
+      <section className="surface map-surface"><p className="map-guidance">Klik atau ketuk peta untuk memilih titik dan memeriksa zona.</p>
+        <InteractiveMap point={selection?.point} markers={personalMarkers} onPick={pick}/></section>
       <div className="stack">
         <form className="surface" onSubmit={event=>{event.preventDefault();pick(input);}}>
           <label>Tujuan pemeriksaan<select value={mode} onChange={event=>{const next=event.target.value;setMode(next);if(selection)setSelection({...selection,mode:next});}}>
@@ -199,7 +181,7 @@ export function Location() {
       <form className="actions shelter-form" onSubmit={event=>{event.preventDefault();
         if (!selection) return;
         const next=pointQuery(selection.point,{radius_m:radius,exclude_krb_levels:'3,2'});
-        if(next===shelter) results.retry(); else setShelter(next);setTab('candidates');}}>
+        if(next===shelter) results.retry(); else setShelter(next);setTab('candidates');setFocus(null);}}>
         <label>Radius (meter)<input type="number" min={500} max={15000} required value={radius} onChange={event=>setRadius(event.target.value)}/></label>
         <button disabled={!selection || results.pending}>{results.pending ? 'Mencari kandidat…' : 'Cari kandidat shelter'}</button>
       </form>
@@ -207,12 +189,15 @@ export function Location() {
       <State request={results} pendingLabel="Mencari kandidat shelter dan memeriksa zona. Permintaan pertama bisa memakan waktu.">{data=><>
         <Meta value={data.meta}/>
         <div className="actions" aria-label="Filter tampilan kandidat">{[['candidates','Lolos filter KRB 2–3'],['filtered_out_candidates','Tersaring karena masuk KRB']].map(([key,label])=>
-          <button className={key===tab?'':'secondary'} type="button" key={key} aria-pressed={key===tab} onClick={()=>setTab(key)}>{label} ({data[key]?.length||0})</button>)}</div>
+          <button className={key===tab?'':'secondary'} type="button" key={key} aria-pressed={key===tab} onClick={()=>{setTab(key);setFocus(null);}}>{label} ({data[key]?.length||0})</button>)}</div>
         <p>Lolos filter hanya berarti kandidat tidak disaring oleh aturan KRB yang dipilih.</p>
-        <div className="grid-cards">{data[tab]?.length ? data[tab].map(item=><ShelterCard key={item.osm_id} item={item} onNote={note}/>) : <p>Belum ada kandidat pada kelompok ini.</p>}</div>
+        {shelterMarkers.some(marker=>coords(marker.point?.lat,marker.point?.lng)) && <section id="peta-shelter" className="map-surface">
+          <h3>Peta kandidat shelter</h3><InteractiveMap point={selection.point} markers={shelterMarkers} focus={focus} resultsOnly/>
+        </section>}
+        <div className="grid-cards">{data[tab]?.length ? data[tab].map(item=><ShelterCard key={item.osm_id} item={item} onNote={note} onMap={focusShelter}/>) : <p>Belum ada kandidat pada kelompok ini.</p>}</div>
       </>}</State>
     </section>
-    <Personal draft={draft} setDraft={setDraft} items={personal} setItems={setPersonal}/>
+    <Personal draft={draft} setDraft={setDraft} items={personal} setItems={setPersonal} checkedPoint={selection?.point}/>
   </>;
 }
 
