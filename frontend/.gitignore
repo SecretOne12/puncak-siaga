@@ -1,0 +1,16 @@
+# Dependencies and generated files
+node_modules/
+dist/
+dist-ssr/
+coverage/
+.vite/
+*.log
+
+# Local environment variables
+.env
+.env.*
+!.env.example
+
+# OS files
+.DS_Store
+Thumbs.db
