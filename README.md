@@ -6,7 +6,7 @@
 * **Repositori Kode Sumber:** <https://github.com/secretone12/puncak-siaga>
 * **Kontrak API Backend:** [`backend/API_CONTRACT.md`](./backend/API_CONTRACT.md)
 
-> **Penafian (Disclaimer):** Puncak Siaga **bukan merupakan kanal peringatan resmi PVMBG**. Seluruh data aktivitas gunung api bersumber dari **MAGMA Indonesia, PVMBG**. Selalu rujuk dan ikuti arahan resmi dari PVMBG dan BPBD setempat.
+> (Disclaimer):** Puncak Siaga **bukan merupakan kanal peringatan resmi PVMBG**. Seluruh data aktivitas gunung api bersumber dari **MAGMA Indonesia, PVMBG**. Selalu rujuk dan ikuti arahan resmi dari PVMBG dan BPBD setempat.
 
 ## 1. Deskripsi Aplikasi
 
