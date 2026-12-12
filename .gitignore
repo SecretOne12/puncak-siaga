@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+!.env.example
+.magma-token.local.json
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.log
+dist/
+build/
