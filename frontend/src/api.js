@@ -35,7 +35,7 @@ export async function api(path, {params, body, signal} = {}) {
   } catch(error) {
     if (signal?.aborted) throw error;
     if (timeout.aborted) throw requestError(shelter
-      ? 'Pencarian shelter melewati batas waktu. Coba lagi sebentar atau kecilkan radius.'
+      ? 'Pencarian pengungsian melewati batas waktu. Coba lagi sebentar atau kecilkan radius.'
       : 'Server terlalu lama merespons. Coba lagi sebentar.');
     if (!navigator.onLine) throw requestError('Perangkat sedang offline. Sambungkan internet lalu coba lagi.');
     if (!response) throw requestError('Backend belum bisa dijangkau. Periksa koneksi lalu coba lagi.');
@@ -44,7 +44,7 @@ export async function api(path, {params, body, signal} = {}) {
   if (!response.ok) {
     const status = response.status;
     const message = status === 429 ? 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.' :
-      shelter && [502,503,504].includes(status) ? 'Layanan data shelter sedang sibuk atau tidak merespons. Coba lagi sebentar atau kecilkan radius.' :
+      shelter && [502,503,504].includes(status) ? 'Layanan data pengungsian sedang sibuk atau tidak merespons. Coba lagi sebentar atau kecilkan radius.' :
       (typeof data?.error === 'string' && data.error) ||
       (status >= 500 ? 'Layanan sedang mengalami gangguan. Coba lagi sebentar.' : 'Permintaan belum bisa diproses.');
     throw requestError(message,status,data);

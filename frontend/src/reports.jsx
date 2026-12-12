@@ -67,7 +67,7 @@ export function Home() {
   }
   return <>
     <section className="hero">
-      <div><p className="eyebrow">PUNCAK SIAGA</p><h1>Pantau gunung api.</h1><p>Baca pembaruan resmi, periksa zona di lokasi penting, dan temukan kandidat shelter di sekitarmu.</p>
+      <div><p className="eyebrow">PUNCAK SIAGA</p><h1>Pantau gunung api.</h1><p>Baca pembaruan resmi, periksa zona di lokasi penting, dan temukan kandidat pengungsian di sekitarmu.</p>
       <div className="actions"><Link className="button" to="/lokasi">Cek lokasi</Link><a className="button secondary" href="#daftar">Lihat laporan ↓</a></div></div>
       <VolcanoMap items={volcanoes} loading={request.pending}/>
     </section>

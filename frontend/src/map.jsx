@@ -48,7 +48,9 @@ export function InteractiveMap({point,markers,shelters,selectedId,onShelterSelec
     map.current=instance;
     group.current=L.layerGroup().addTo(instance);
     shelterGroup.current=L.layerGroup().addTo(instance);
-    return ()=>{instance.remove();map.current=null;};
+    const observer=new ResizeObserver(()=>instance.invalidateSize({pan:false}));
+    observer.observe(container.current);
+    return ()=>{observer.disconnect();instance.remove();map.current=null;};
   },[]);
   useEffect(()=>{
     const layer=group.current;
@@ -99,12 +101,12 @@ export function InteractiveMap({point,markers,shelters,selectedId,onShelterSelec
       pin.setZIndexOffset(active?1000:0);
     }
   },[selectedId,shelters,point]);
-  return <><div className="leaflet-frame" ref={container} aria-label="Peta cek lokasi dan kandidat shelter"/>
+  return <><div className="leaflet-frame" ref={container} aria-label="Peta cek lokasi dan kandidat pengungsian"/>
     <div className="legend">{['selected','summit','personal'].map(id=><span key={id}><i style={{background:markerTypes[id].color}}/>{markerTypes[id].label}</span>)}</div>
     {shelters.length>0 && <div className="legend shelter-legend">
       {Object.entries({HEALTH:'Kesehatan',EDUCATION:'Sekolah',OTHER:'Fasilitas lain'}).map(([id,label])=><span key={id}><i style={{background:facilityStyles[id].color}}>{facilityStyles[id].glyph}</i>{label}</span>)}
       <span>○ Kandidat perlu verifikasi</span>
-      {shelters.some(item=>item.is_official_shelter===true) && <span>□ Shelter resmi</span>}
+      {shelters.some(item=>item.is_official_shelter===true) && <span>□ Pengungsian resmi</span>}
     </div>}
   </>;
 }

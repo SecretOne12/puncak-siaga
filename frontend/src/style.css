@@ -134,3 +134,24 @@ nav a:hover{border-color:#9aace1}
 .zone-info{background:#f4f6f9}
 .zone-info h3,.observation-note h3{margin-top:0}
 .observation-note p:last-child{margin-bottom:0}
+
+.location-layout .map-surface{display:flex;flex-direction:column;min-width:0}
+.location-layout .map-surface>.leaflet-frame{flex:1 0 auto;min-height:clamp(340px,62vw,500px)}
+.verification-status{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:8px 0}
+.verification-status .badge{background:#eeebe2;color:#55472c}
+.verification-status .verification-help{position:relative;width:26px;min-height:26px;padding:0;border-radius:50%;font-size:.75rem;line-height:1}
+@media(pointer:coarse){.verification-help::before{content:"";position:absolute;inset:-9px}}
+.candidate-details>button{margin-top:10px}
+.verification-explanation{display:none;flex:0 0 100%;margin:0;padding:9px 12px;background:#fffefa;border:1px solid var(--line);border-radius:8px;font-size:.85rem}
+.verification-explanation.is-open{display:block}
+@media(hover:hover){.verification-help:hover+.verification-explanation{display:block}}
+@media(min-width:850px){
+  .location-layout{align-items:stretch}
+  .location-layout .map-surface{margin:0}
+}
+.brand{display:inline-flex;align-items:center;gap:8px}
+.brand img{display:block;width:34px;height:38px;object-fit:contain}
+@media(min-width:850px){
+  .location-layout>.stack{grid-template-rows:auto 1fr;align-content:stretch}
+  .location-layout .map-surface>.leaflet-frame{height:auto;min-height:480px}
+}

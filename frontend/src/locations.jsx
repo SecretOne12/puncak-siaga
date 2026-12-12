@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from 'react';
+import React, {useId, useMemo, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {InteractiveMap, PointPicker} from './map.jsx';
 import {api, readLocal, useRequest, writeLocal} from './api.js';
@@ -44,21 +44,36 @@ function shelterZone(item) {
     zone?.status==='OUTSIDE_MAPPED_KRB'?'Di luar KRB terpetakan':'Zona belum bisa diverifikasi';
 }
 
+function VerificationStatus({item}) {
+  const [expanded,setExpanded]=useState(false);
+  const explanationId=useId();
+  const official=item.is_official_shelter===true;
+  return <div className="verification-status">
+    <span className="badge">{official?'Terverifikasi':'Belum diverifikasi'}</span>
+    <button type="button" className="secondary verification-help"
+      aria-label="Penjelasan status verifikasi" aria-controls={explanationId} aria-expanded={expanded}
+      onClick={()=>setExpanded(open=>!open)} onKeyDown={event=>{if(event.key==='Escape')setExpanded(false);}}>?</button>
+    <p className={expanded?'verification-explanation is-open':'verification-explanation'} id={explanationId}>
+      {item.verification_note || (official?'Titik pengungsian resmi. Ikuti arahan petugas setempat.':
+        'Kandidat berbasis OpenStreetMap, bukan titik evakuasi resmi PVMBG/BPBD. Verifikasi akses dan kondisi lapangan.')}
+    </p>
+  </div>;
+}
+
 function ShelterCard({item,onNote}) {
   const road=item.road_proximity;
   const facility=Object.entries(item.facilities||{}).filter(([key,value])=>facilitiesLabels[key]&&value!=null&&value!==''&&value!=='unknown');
   return <article className={`surface candidate candidate-${item.category || 'OTHER'}`}>
     <div className="candidate-overview">
-      <span className="candidate-status">{item.is_official_shelter===true?'Shelter resmi':'Kandidat perlu verifikasi'}</span>
       <h3>{item.name || categories[item.category] || 'Fasilitas publik'}</h3>
       <p>{categories[item.category]}{item.straight_line_distance_m!=null && <> · {item.straight_line_distance_m} m garis lurus</>}</p>
       <span className="badge">{shelterZone(item)}</span>
+      <VerificationStatus key={item.osm_id} item={item}/>
       {item.filter_reason && <p>{item.filter_reason}</p>}
     </div>
     <div className="candidate-details">
       <p><strong>Jalan terpetakan terdekat</strong><br/>{road?.nearest_road_m!=null?road.nearest_road_m+' m'+(road.road_class?' · '+road.road_class:''):'Belum terdeteksi'}</p>
       {facility.length>0 && <dl>{facility.map(([key,value])=><div key={key}><dt>{facilitiesLabels[key]}</dt><dd>{['amenity','building','wheelchair'].includes(key) ? facilityValues[value] || String(value).replaceAll('_',' ') : String(value)}</dd></div>)}</dl>}
-      <p>{item.verification_note || 'Kandidat shelter · Perlu verifikasi akses dan kondisi lapangan.'}</p>
       {coords(item.coordinates?.lat,item.coordinates?.lng) && <button type="button" className="secondary" onClick={()=>onNote(item)}>Tambah catatan</button>}
     </div>
   </article>;
@@ -139,7 +154,7 @@ export function Location() {
   }
   function note(item) {
     const point=item.coordinates;
-    setDraft({name:item.name||'Kandidat shelter',note:'',...point});
+    setDraft({name:item.name||'Kandidat pengungsian',note:'',...point});
     document.querySelector('#catatan')?.scrollIntoView({behavior:'smooth'});
   }
   function gps() {
@@ -168,17 +183,17 @@ export function Location() {
             <button type="button" className="secondary" onClick={()=>pick(pilot)}>Titik uji Merapi</button></div>
           {status && <p role="status">{status}</p>}
         </form>
-        <section className="surface shelter-panel"><h2>Kandidat shelter</h2>
+        <section className="surface shelter-panel"><h2>Kandidat pengungsian</h2>
           <p>Fasilitas OpenStreetMap memerlukan verifikasi petugas. Kedekatan ke jalan terpetakan belum memastikan akses perjalanan.</p>
           <form className="actions shelter-form" onSubmit={event=>{event.preventDefault();
             if (!selection) return;
             const next=pointQuery(selection.point,{radius_m:radius,exclude_krb_levels:'3,2'});
             if(next===shelter) results.retry(); else setShelter(next);setTab('candidates');setSelectedId(null);}}>
             <label>Radius (meter)<input type="number" min={500} max={15000} required value={radius} onChange={event=>setRadius(event.target.value)}/></label>
-            <button disabled={!selection || results.pending}>{results.pending ? 'Mencari kandidat…' : 'Cari kandidat shelter'}</button>
+            <button disabled={!selection || results.pending}>{results.pending ? 'Mencari kandidat…' : 'Cari kandidat pengungsian'}</button>
           </form>
           {!selection && <p className="notice">Pilih titik di peta, gunakan GPS, atau masukkan koordinat lalu klik Cek titik untuk mulai mencari.</p>}
-          <State request={results} pendingLabel="Mencari kandidat shelter dan memeriksa zona. Permintaan pertama bisa memakan waktu.">{data=><>
+          <State request={results} pendingLabel="Mencari kandidat pengungsian dan memeriksa zona. Permintaan pertama bisa memakan waktu.">{data=><>
             <div className="actions" aria-label="Filter tampilan kandidat">{[['candidates','Lolos filter KRB 2–3'],['filtered_out_candidates','Tersaring karena masuk KRB']].map(([key,label])=>
               <button className={key===tab?'':'secondary'} type="button" key={key} aria-pressed={key===tab} onClick={()=>{setTab(key);setSelectedId(null);}}>{label} ({data[key]?.length||0})</button>)}</div>
             {visibleShelters.length
@@ -188,7 +203,7 @@ export function Location() {
         </section>
       </div>
     </div>
-    {results.data && <section className="shelter-result" aria-label="Detail hasil shelter">
+    {results.data && <section className="shelter-result" aria-label="Detail hasil pengungsian">
       {selectedShelter && <ShelterCard item={selectedShelter} onNote={note}/>}
     </section>}
     <State request={checked}>{data=><section className="surface zone-result"><h2>Hasil cek zona</h2><Zone data={data}/>
@@ -196,7 +211,7 @@ export function Location() {
     </section>}</State>
     <Personal draft={draft} setDraft={setDraft} items={personal} setItems={setPersonal} checkedPoint={selection?.point}/>
     <Meta value={checked.data?.meta} label="Cek zona"/>
-    <Meta value={results.data?.meta} label="Kandidat shelter"/>
+    <Meta value={results.data?.meta} label="Kandidat pengungsian"/>
     {personal.map(item=><Meta key={item.id} value={item.checked?.meta} label={item.name}/>)}
   </>;
 }
