@@ -26,3 +26,10 @@ Buka http://localhost:5173/. Untuk mencoba simpan dan baca offline, jalankan `np
 5. Simpan salinan laporan dari halaman detail di build produksi. Matikan jaringan dan buka ulang URL detail. Salinan berisi data dari `offline-bundle`, sedangkan service worker menyimpan kerangka aplikasi. Peta, foto eksternal, dan pemeriksaan KRB tetap memerlukan koneksi.
 
 Lokasi pantauan tersimpan di perangkat dan dikirim sebagai batch maksimal 10 titik saat membuka halaman pantauan. Catatan pribadi tidak dikirim untuk disimpan oleh backend. Frontend tidak meminta data MAGMA v2 secara langsung.
+
+## Peta dan sumber aset
+
+- Beranda memakai geometri Indonesia dari [Natural Earth 1:50m](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_50m_admin_0_countries.geojson), domain publik. Salinan GeoJSON tersimpan di `src/assets/indonesia.geojson.json` dan dipakai sebagai gambaran umum.
+- Titik gunung, level dan nomor laporan berasal dari API MAGMA. Daftar menampilkan enam hasil per halaman berdasarkan nomor laporan terbaru yang tersedia. Sortir dan filter memeriksa seluruh daftar.
+- Cek Lokasi memakai satu peta untuk titik pemeriksaan dan kandidat shelter pada tab aktif. Klik marker untuk membuka detail di bawah peta dan menambahkan catatan.
+- Lokasi Pantauan memakai dialog pilih titik. Nama dan daftar lokasi tetap disimpan di browser.
