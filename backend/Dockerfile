@@ -6,7 +6,8 @@ RUN apt-get update && apt-get install -y python3 make g++ \
 WORKDIR /app
 
 COPY --chown=node:node package*.json ./
-RUN npm install --omit=dev
+RUN npm install --omit=dev \
+    && npm rebuild better-sqlite3 --build-from-source
 
 COPY --chown=node:node . .
 RUN mkdir -p /app/data && chown -R node:node /app
@@ -18,4 +19,4 @@ ENV PORT=7860
 
 EXPOSE 7860
 
-CMD ["npm", "start"]
+CMD ["node", "src/app.js"]
