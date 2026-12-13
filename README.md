@@ -6,7 +6,7 @@
 * **Repositori Kode Sumber:** <https://github.com/secretone12/puncak-siaga>
 * **Kontrak API Backend:** [`backend/API_CONTRACT.md`](./backend/API_CONTRACT.md)
 
-> **Penafian (Disclaimer):** Puncak Siaga **bukan merupakan kanal peringatan resmi PVMBG**. Seluruh data aktivitas gunung api bersumber dari **MAGMA Indonesia, PVMBG**. Selalu rujuk dan ikuti arahan resmi dari PVMBG dan BPBD setempat.
+> (Disclaimer):** Puncak Siaga **bukan merupakan kanal peringatan resmi PVMBG**. Seluruh data aktivitas gunung api bersumber dari **MAGMA Indonesia, PVMBG**. Selalu rujuk dan ikuti arahan resmi dari PVMBG dan BPBD setempat.
 
 ## 1. Deskripsi Aplikasi
 
@@ -171,7 +171,7 @@ Pengujian dilakukan pada **12 Desember 2026** terhadap seluruh dependensi `backe
 * **`frontend` (`npm audit`):** `found 0 vulnerabilities`
 * **Riwayat Git (`git log --all --full-history -- "**/.env"`):** Kosong (tidak ada berkas `.env` yang pernah ter-commit).
 
-![Hasil npm audit backend dan frontend](./docs/npm-audit.png)
+![Hasil npm audit backend dan frontend](./docs/npm-audit.png.png)
 
 ![Hasil pemeriksaan riwayat git env](./docs/git-env-check.png)
 

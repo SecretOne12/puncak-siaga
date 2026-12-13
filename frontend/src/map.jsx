@@ -8,8 +8,6 @@ const merapi={lat:-7.542,lng:110.442};
 const markerTypes={
   selected:{color:'#1149dc',label:'Titik yang diperiksa'},
   summit:{color:'#24304c',label:'Puncak Merapi'},
-  candidate:{color:'#176982',label:'Kandidat lolos filter KRB'},
-  excluded:{color:'#ab3b29',label:'Kandidat tersaring KRB'},
   personal:{color:'#8058aa',label:'Titik pribadi'}
 };
 
@@ -34,48 +32,83 @@ function popupText(marker) {
   return content;
 }
 
-export function InteractiveMap({point,markers,focus,onPick,resultsOnly=false}) {
-  const container=useRef(null),map=useRef(null),group=useRef(null),picker=useRef(onPick),pins=useRef(new Map());
-  picker.current=onPick;
+const facilityStyles={
+  HEALTH:{color:'#526879',glyph:'+'},
+  EDUCATION:{color:'#286648',glyph:'▤'},
+  OTHER:{color:'#26313b',glyph:'◆'}
+};
+
+export function InteractiveMap({point,markers,shelters,selectedId,onShelterSelect,onPick}) {
+  const container=useRef(null),map=useRef(null),group=useRef(null),shelterGroup=useRef(null);
+  const handlers=useRef({});
+  handlers.current={onPick,onShelterSelect};
   useEffect(()=>{
     const instance=createMap(container.current,point || pilot,12);
-    if(onPick) instance.on('click',event=>picker.current?.(event.latlng));
+    instance.on('click',event=>handlers.current.onPick(event.latlng));
     map.current=instance;
     group.current=L.layerGroup().addTo(instance);
-    return ()=>{instance.remove();map.current=null;};
+    shelterGroup.current=L.layerGroup().addTo(instance);
+    const observer=new ResizeObserver(()=>instance.invalidateSize({pan:false}));
+    observer.observe(container.current);
+    return ()=>{observer.disconnect();instance.remove();map.current=null;};
   },[]);
   useEffect(()=>{
-    const instance=map.current;
     const layer=group.current;
-    pins.current.clear();
     layer.clearLayers();
-    const all=resultsOnly ? [...markers] : [{point:merapi,type:'summit',name:'Puncak Merapi'},...markers];
+    const all=[{point:merapi,type:'summit',name:'Puncak Merapi'},...markers];
     if(point) all.push({point,type:'selected',name:'Titik yang diperiksa'});
-    const bounds=L.latLngBounds([]);
     for(const marker of all) {
       const location=coords(marker.point?.lat,marker.point?.lng);
       if(!location) continue;
-      const pin=L.circleMarker(location,{radius:marker.type==='selected'?9:7,color:'#fff',weight:2,
+      L.circleMarker(location,{radius:marker.type==='selected'?9:7,color:'#fff',weight:2,
         fillColor:markerTypes[marker.type].color,fillOpacity:1,bubblingMouseEvents:false})
         .bindPopup(popupText(marker)).addTo(layer);
-      if(marker.id) pins.current.set(marker.id,pin);
-      if(resultsOnly) bounds.extend(location);
     }
-    if (resultsOnly && bounds.isValid()) {
-      instance.fitBounds(bounds,{padding:[24,24],maxZoom:15,animate:false});
-    } else if (point) {
-      instance.panTo(point);
-    }
-  },[point,markers,resultsOnly]);
+  },[point,markers]);
   useEffect(()=>{
-    const pin=focus && pins.current.get(focus.id);
-    if (!pin) return;
-    map.current.setView(pin.getLatLng(),Math.max(map.current.getZoom(),15),{animate:false});
-    pin.openPopup();
-  },[focus,markers]);
-  const legend=resultsOnly ? ['selected',markers[0]?.type].filter(Boolean) : ['selected','summit','personal'];
-  return <><div className="leaflet-frame" ref={container} aria-label={resultsOnly?'Peta kandidat shelter':'Peta cek lokasi'}/>
-    <div className="legend">{legend.map(id=><span key={id}><i style={{background:markerTypes[id].color}}/>{markerTypes[id].label}</span>)}</div></>;
+    const instance=map.current;
+    const layer=shelterGroup.current;
+    layer.clearLayers();
+    const bounds=L.latLngBounds(point?[point]:[]);
+    for(const shelter of shelters) {
+      const location=coords(shelter.coordinates?.lat,shelter.coordinates?.lng);
+      if(!location) continue;
+      const style=facilityStyles[shelter.category] || facilityStyles.OTHER;
+      const shape=shelter.is_official_shelter===true?'official':'candidate';
+      const pin=L.marker(location,{
+        title:shelter.name || 'Fasilitas publik',
+        alt:shelter.name || 'Fasilitas publik',
+        icon:L.divIcon({
+          className:'shelter-pin-wrap',
+          iconSize:[26,26],iconAnchor:[13,13],
+          html:`<span class="shelter-pin ${shape}" style="background:${style.color}">${style.glyph}</span>`
+        })
+      }).addTo(layer);
+      const element=pin.getElement();
+      element.dataset.shelterId=shelter.osm_id;
+      pin.on('click',()=>handlers.current.onShelterSelect(shelter.osm_id));
+      bounds.extend(location);
+    }
+    if (shelters.length && bounds.isValid()) instance.fitBounds(bounds,{padding:[27,27],maxZoom:15,animate:false});
+    else if(point) instance.panTo(point);
+  },[point,shelters]);
+  useEffect(()=>{
+    for(const pin of shelterGroup.current.getLayers()) {
+      const element=pin.getElement();
+      const active=element.dataset.shelterId===String(selectedId);
+      element.classList.toggle('is-selected',active);
+      element.setAttribute('aria-pressed',String(active));
+      pin.setZIndexOffset(active?1000:0);
+    }
+  },[selectedId,shelters,point]);
+  return <><div className="leaflet-frame" ref={container} aria-label="Peta cek lokasi dan kandidat pengungsian"/>
+    <div className="legend">{['selected','summit','personal'].map(id=><span key={id}><i style={{background:markerTypes[id].color}}/>{markerTypes[id].label}</span>)}</div>
+    {shelters.length>0 && <div className="legend shelter-legend">
+      {Object.entries({HEALTH:'Kesehatan',EDUCATION:'Sekolah',OTHER:'Fasilitas lain'}).map(([id,label])=><span key={id}><i style={{background:facilityStyles[id].color}}>{facilityStyles[id].glyph}</i>{label}</span>)}
+      <span>○ Kandidat perlu verifikasi</span>
+      {shelters.some(item=>item.is_official_shelter===true) && <span>□ Pengungsian resmi</span>}
+    </div>}
+  </>;
 }
 
 export function PointPicker({initialPoint,onClose,onSelect}) {

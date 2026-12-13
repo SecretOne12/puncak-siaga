@@ -11,13 +11,14 @@ export function date(value) {
     timeZone: 'Asia/Jakarta'
   }).format(formatted) + (onlyDate ? '' : ' WIB');
 }
-export function Meta({ value }) {
+export function Meta({ value, label }) {
   if (!value) return null;
   const times = [
     value.data_updated_at && `Data diperbarui ${date(value.data_updated_at)}`,
     value.cached_at && `Cache ${date(value.cached_at)}`,
   ].filter(Boolean);
   return <aside className="metadata">
+    {label && <p className="metadata-label">{label}</p>}
     {value.is_stale && <strong className="alert">Data cache · pembaruan terbaru belum tersedia</strong>}
     <p><strong>{value.source}</strong>{value.poi_source && <> · {value.poi_source}</>}</p>
     {times.length > 0 && <p>{times.join(' · ')}</p>}

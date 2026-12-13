@@ -1,3 +1,4 @@
+import brandLogo from './assets/puncak-siaga-logo.webp';
 import React, {useEffect,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {BrowserRouter, Link, NavLink, Route, Routes, useLocation} from 'react-router-dom';
@@ -20,7 +21,7 @@ function App() {
     else if (!route.hash) window.scrollTo(0,0);
   },[route.pathname,route.hash]);
   return <>
-    <header><div className="shell mast"><Link to="/" className="brand"><span aria-hidden="true">▲</span> Puncak Siaga</Link>
+    <header><div className="shell mast"><Link to="/" className="brand"><img src={brandLogo} alt="" width="34" height="38"/> Puncak Siaga</Link>
       <nav aria-label="Navigasi utama"><NavLink to="/" end>Beranda</NavLink><NavLink to="/lokasi">Cek Lokasi</NavLink><NavLink to="/pantauan">Pantauan</NavLink></nav>
     </div></header>
     <main className="shell">
